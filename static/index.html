@@ -22,6 +22,14 @@
     var s = t ? ((t.id||'') + ' ' + (t.textContent||'')).trim() : '';
     if(/live log|png|pdf/i.test(s)) send('click', s.slice(0, 60));
   }, true);
+  window._dbg = function(m){ send('stage', m); };
+  window._raf = function(){ return new Promise(function(r){ var d = false;
+    function f(){ if(!d){ d = true; r(); } }
+    try{ requestAnimationFrame(f); }catch(_){}
+    setTimeout(f, 150); }); };
+  window._withTimeout = function(p, ms, label){ return new Promise(function(res, rej){
+    var t = setTimeout(function(){ rej(new Error(label + ' timed out after ' + (ms/1000) + 's')); }, ms);
+    p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); };
 })();
 </script>
 <style>
@@ -5845,6 +5853,8 @@ function toggleGlobalLiveLog(){
   if(!overlay) return;
   const willOpen = !overlay.classList.contains('open');
   overlay.classList.toggle('open', willOpen);
+  _dbg('livelog toggled: ' + willOpen);
+  try{ const _p = overlay.parentNode; if(_p) _p.appendChild(overlay); }catch(_){}
   if(btn){
     btn.classList.toggle('glo-open', willOpen);
     // Keep running style dominant if a run is active
@@ -7907,13 +7917,17 @@ async function downloadReport(fmt){
 
     // Wait for the diagram image to finish loading
     if(msg) msg.textContent = 'Loading diagram…';
+    _dbg('export ' + fmt + ': start');
     await new Promise(r => {
       const rptImg = card.querySelector('.rpt-diagram-img');
       if(!rptImg || rptImg.complete){ r(); return; }
       rptImg.onload  = r;
       rptImg.onerror = r;
+      setTimeout(r, 5000);
     });
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    _dbg('export ' + fmt + ': diagram image ready');
+    await _raf(); await _raf();
+    _dbg('export ' + fmt + ': layout flushed');
 
     if(fmt === 'png'){
       // ── PNG ─────────────────────────────────────────────────────────────────
@@ -7935,11 +7949,11 @@ async function downloadReport(fmt){
       ].join(';');
       document.body.appendChild(clone);
       // One rAF so the browser lays out the clone before we measure it
-      await new Promise(r => requestAnimationFrame(r));
+      await _raf();
 
       let cvs;
       try {
-        cvs = await html2canvas(clone, {
+        cvs = await _withTimeout(html2canvas(clone, {
           backgroundColor: _exportBg,
           scale: 2,
           useCORS: true, allowTaint: true, logging: false, imageTimeout: 0,
@@ -7949,11 +7963,12 @@ async function downloadReport(fmt){
           width:  EXPORT_W,
           height: clone.scrollHeight,
           x: 0, y: 0,
-        });
+        }), 120000, 'PNG rendering');
       } finally {
         document.body.removeChild(clone);
       }
 
+      _dbg('png: rendered, saving');
       if(msg) msg.textContent = 'Saving PNG…';
       _dlDataUrl(cvs.toDataURL('image/png'), `naval_sem_report_${runId.slice(0,8)}_${ts}.png`);
 
@@ -7968,15 +7983,15 @@ async function downloadReport(fmt){
       try {
         const diagEl = document.getElementById('rpt-diagram-img');
         if(diagEl){
-          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await _raf(); await _raf();
           const _diagBg = (getComputedStyle(document.documentElement)
             .getPropertyValue('--bg').trim()) || '#13151a';
-          const diagCanvas = await html2canvas(diagEl, {
+          const diagCanvas = await _withTimeout(html2canvas(diagEl, {
             backgroundColor: _diagBg,
             scale: 2,
             useCORS: true, allowTaint: true, logging: false, imageTimeout: 0,
             scrollX: 0, scrollY: 0,
-          });
+          }), 30000, 'Diagram rendering');
           diagramPng = diagCanvas.toDataURL('image/png').split(',')[1];
         } else if(_reportSnapshot && _reportSnapshot.diagramDataUrl){
           // fall back to the canvas snapshot taken at analysis time
@@ -7984,8 +7999,10 @@ async function downloadReport(fmt){
         }
       } catch(diagErr){
         console.warn('Diagram rasterisation failed:', diagErr);
+        _dbg('pdf: diagram skipped: ' + diagErr);
       }
 
+      _dbg('pdf: requesting server PDF');
       if(msg) msg.textContent = 'Generating PDF…';
 
       // Collect analyst metadata from the hidden inputs populated by the
