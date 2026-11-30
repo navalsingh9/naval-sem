@@ -164,6 +164,48 @@ class JsApi:
     Provides a native Save As dialog for file downloads that WebView2
     cannot handle via the standard blob/click browser pattern.
     """
+    _fh = None
+
+    def begin_save(self, filename: str) -> bool:
+        # Open the native Save As dialog first; data follows via write_chunk.
+        import webview
+        try:
+            res = webview.windows[0].create_file_dialog(
+                webview.FileDialog.SAVE, save_filename=filename)
+            if not res:
+                return False
+            path = res[0] if isinstance(res, (list, tuple)) else res
+            self._fh = open(path, "wb")
+            logging.warning(f"[window-js] begin_save: {path}")
+            return True
+        except Exception as e:
+            logging.error(f"JsApi.begin_save error: {e}", exc_info=True)
+            self._fh = None
+            return False
+
+    def write_chunk(self, b64: str) -> bool:
+        import base64
+        try:
+            if self._fh is None:
+                return False
+            self._fh.write(base64.b64decode(b64))
+            return True
+        except Exception as e:
+            logging.error(f"JsApi.write_chunk error: {e}", exc_info=True)
+            return False
+
+    def end_save(self) -> bool:
+        try:
+            if self._fh is not None:
+                self._fh.close()
+            logging.warning("[window-js] end_save: file closed")
+            return True
+        except Exception as e:
+            logging.error(f"JsApi.end_save error: {e}", exc_info=True)
+            return False
+        finally:
+            self._fh = None
+
     def log_js(self, msg: str) -> None:
         """Diagnostic: page script errors and key clicks land in naval_sem.log."""
         logging.warning(f"[window-js] {msg}")

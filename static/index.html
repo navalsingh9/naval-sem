@@ -8515,7 +8515,7 @@ function _dlText(content, filename, mime){
   if(window.pywebview){
     // Running inside .exe — use native Save As dialog via Python
     const b64 = btoa(unescape(encodeURIComponent(content)));
-    window.pywebview.api.save_file(b64, filename);
+    _pySave(b64, filename);
     return;
   }
   const blob = new Blob([content], {type: mime});
@@ -8526,12 +8526,28 @@ function _dlText(content, filename, mime){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
 }
 
+async function _pySave(b64, filename){
+  const api = window.pywebview.api;
+  if(!api.begin_save){ return api.save_file(b64, filename); }
+  _dbg('save: begin ' + filename + ' (' + b64.length + ' chars)');
+  try{
+    if(!(await api.begin_save(filename))){ _dbg('save: cancelled or failed to open'); return false; }
+    const CH = 49152;   // multiple of 4, so each chunk decodes on its own
+    for(let i = 0; i < b64.length; i += CH){
+      if(!(await api.write_chunk(b64.slice(i, i + CH)))){ _dbg('save: chunk failed at ' + i); break; }
+    }
+    const ok = await api.end_save();
+    _dbg('save: done ' + ok);
+    return ok;
+  }catch(e){ _dbg('save: exception ' + e); return false; }
+}
+
 function _dlBlob(blob, filename){
   if(window.pywebview){
     const reader = new FileReader();
     reader.onload = () => {
       const b64 = reader.result.split(',')[1];
-      window.pywebview.api.save_file(b64, filename);
+      _pySave(b64, filename);
     };
     reader.readAsDataURL(blob);
     return;
@@ -8546,7 +8562,7 @@ function _dlBlob(blob, filename){
 function _dlDataUrl(dataUrl, filename){
   if(window.pywebview){
     const b64 = dataUrl.split(',')[1];
-    window.pywebview.api.save_file(b64, filename);
+    _pySave(b64, filename);
     return;
   }
   const a = document.createElement('a');
