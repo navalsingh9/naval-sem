@@ -164,6 +164,10 @@ class JsApi:
     Provides a native Save As dialog for file downloads that WebView2
     cannot handle via the standard blob/click browser pattern.
     """
+    def log_js(self, msg: str) -> None:
+        """Diagnostic: page script errors and key clicks land in naval_sem.log."""
+        logging.warning(f"[window-js] {msg}")
+
     def save_file(self, data_b64: str, filename: str) -> bool:
         import base64
         try:

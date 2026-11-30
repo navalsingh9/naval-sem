@@ -4,6 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NAVAL-SEM</title>
+<script>
+// Forward uncaught page errors (and clicks on Live log / PNG / PDF) to the desktop log file.
+(function(){
+  function send(kind, msg){
+    try{ if(window.pywebview && window.pywebview.api && window.pywebview.api.log_js){
+      window.pywebview.api.log_js(kind + ': ' + String(msg).slice(0, 800)); } }catch(_){}
+  }
+  window.addEventListener('error', function(e){
+    send('error', (e.message||'') + ' @ ' + String(e.filename||'').split('/').pop() + ':' + (e.lineno||''));
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    send('unhandled-rejection', (e.reason && (e.reason.stack || e.reason.message)) || e.reason);
+  });
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('button,[onclick]') : null;
+    var s = t ? ((t.id||'') + ' ' + (t.textContent||'')).trim() : '';
+    if(/live log|png|pdf/i.test(s)) send('click', s.slice(0, 60));
+  }, true);
+})();
+</script>
 <style>
 /* ── Self-hosted fonts: DM Sans & DM Mono ───────────────────────────────────
    Files live at static/vendor/DM_Sans/ and static/vendor/DM_Mono/.
