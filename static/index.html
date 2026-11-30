@@ -11319,7 +11319,7 @@ function toggleResultsPanel() {
    next paint, no stale frame is ever shown. Panels are small, so the cost per
    toggle is a single cheap subtree move. */
 (function(){
-  const HOST = '.model-sidebar, .canvas-bar, .ana-nav, .rep-nav, .rtab-bar, .sub-tabs, .main-nav';
+  const HOST = '.model-sidebar, .canvas-bar, .ana-nav, .rep-nav, .rtab-bar, .sub-tabs, .main-nav, #global-live-btn';
   const TRIG = ['tool','ctool','ani','stab','rtab','rni','mnav'];
   function reinsert(h){
     const p  = h.parentNode, n = h.nextSibling;
@@ -11334,7 +11334,7 @@ function toggleResultsPanel() {
     new MutationObserver(muts => {
       for (const m of muts) {
         const t = m.target;
-        if (t && t.classList && TRIG.some(c => t.classList.contains(c))) {
+        if (t && t.classList && (TRIG.some(c => t.classList.contains(c)) || t.id === 'global-live-btn' || t.id === 'glo-dot')) {
           window._flushPanelPaint();
           return;
         }
