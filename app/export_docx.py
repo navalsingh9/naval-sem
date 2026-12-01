@@ -639,6 +639,12 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     _f2_map = {}
     for _e in (_get(result, "f2") or []):
         _f2_map[(_get(_e, "lhs"), _get(_e, "rhs"))] = _get(_e, "f2")
+    _has_p = any(
+        _first(_get(_p, "pvalue"), _get(_p, "p_value"), _get(_p, "p.value"), _get(_p, "p")) is not None
+        for _p in struct)
+    _sig_note = ("* p < .05. ** p < .01. *** p < .001." if _has_p else
+                 "PLS-SEM does not yield p-values; a path is significant when its "
+                 "bootstrap 95% CI excludes zero.")
 
     headers = ["Path", "\u03b2", "t-stat", "p-value", "95% CI", "f\u00b2", "R\u00b2"]
     n_rows  = 1 + len(struct)
@@ -702,7 +708,7 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
         f"CI = confidence interval based on {_bn_txt}. "
         "f\u00b2 = Cohen\u2019s effect size (small: .02; medium: .15; large: .35). "
         "R\u00b2 = coefficient of determination for the endogenous construct. "
-        "* p < .05. ** p < .01. *** p < .001.",
+        f"{_sig_note}",
     )
 
 
