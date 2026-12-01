@@ -3562,7 +3562,7 @@ def _predict_verdict(n_beats_lm: int, n_beats_naive: int, n_total: int) -> str:
       PLS beats LM for a MINORITY (but at least one)   -> "low"
       PLS beats LM for NONE of the indicators          -> "lacks predictive relevance"
 
-    S4/S5 extension — NOT part of the original 2019 paper: a naive,
+    Naive-benchmark check (equivalent to requiring Q2_predict > 0): a naive,
     training-fold-mean-only benchmark (no predictors at all) is also
     checked. If PLS fails to beat that trivial floor for at least half
     of the indicators, the verdict is forced to "lacks predictive
@@ -3586,7 +3586,9 @@ def _predict_verdict(n_beats_lm: int, n_beats_naive: int, n_total: int) -> str:
         return "high predictive power"
     if n_beats_lm * 2 >= n_total:   # majority, or an exact tie
         return "medium"
-    return "low"                    # minority (including zero) beat LM
+    if n_beats_lm == 0:
+        return "lacks predictive relevance"   # PLS beats LM for none of the indicators
+    return "low"                    # a minority (at least one) beat LM
 
 
 def compute_plspredict(
