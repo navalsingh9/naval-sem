@@ -1825,9 +1825,18 @@ async def export_docx_route(
                     "Ensure python-docx is installed: pip install python-docx",
                 ) from ie
 
+        # HTMT is not part of the fit result, so compute it here (same data as the fit).
+        htmt_res = None
+        try:
+            htmt_res = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: compute_htmt(df, model)
+            )
+        except Exception as exc:
+            logger.warning("DOCX export: HTMT unavailable: %s", exc)
+
         try:
             buf = await asyncio.get_running_loop().run_in_executor(
-                None, lambda: generate_docx(result)
+                None, lambda: generate_docx(result, htmt_result=htmt_res)
             )
         except Exception as exc:
             try:
