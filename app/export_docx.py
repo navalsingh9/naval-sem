@@ -629,6 +629,13 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     if not struct:
         return
 
+    # Real bootstrap size (never a hardcoded figure) and per-construct R-squared from the fit.
+    _b = _get(result, "bootstrap")
+    _bn = _get(_b, "n_samples") if _b is not None else None
+    _bn_txt = f"{int(_bn):,} bootstrap samples" if _bn else "bootstrap resampling"
+    _fit = _get(result, "fit")
+    _r2_map = (_get(_fit, "r_squared") if _fit is not None else None) or {}
+
     headers = ["Path", "\u03b2", "t-stat", "p-value", "95% CI", "f\u00b2", "R\u00b2"]
     n_rows  = 1 + len(struct)
 
@@ -670,7 +677,8 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
             3,
         )
         r2 = _fmt(
-            _first(_get(p, "r_squared"), _get(p, "r2")),
+            _first(_get(p, "r_squared"), _get(p, "r2"),
+                   _r2_map.get(lhs) if hasattr(_r2_map, "get") else None),
             3,
         )
 
@@ -686,7 +694,7 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     _add_apa_note(
         doc,
         "Note. \u03b2 = standardised path coefficient. "
-        "CI = confidence interval based on 5,000 bootstrap samples. "
+        f"CI = confidence interval based on {_bn_txt}. "
         "f\u00b2 = Cohen\u2019s effect size (small: .02; medium: .15; large: .35). "
         "R\u00b2 = coefficient of determination for the endogenous construct. "
         "* p < .05. ** p < .01. *** p < .001.",

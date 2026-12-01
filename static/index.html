@@ -8082,7 +8082,7 @@ async function exportDocx() {
   fd.append('model', syntax);
   fd.append('analysis_type', syntax ? 'SEM' : 'Non-SEM analysis (no structural model)');
   fd.append('algorithm', document.getElementById('algo-sel')?.value || 'pls');
-  fd.append('bootstrap_n', '1000');
+  fd.append('bootstrap_n', document.getElementById('bs-sel')?.value || '1000');
   fd.append('missing', document.getElementById('missing-sel')?.value || 'listwise');
   // This export re-fits the model server-side (may not exactly match the
   // interactive run's bootstrap_n/reverse_items), so it gets its own fresh
