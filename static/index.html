@@ -1202,7 +1202,7 @@ button { cursor: pointer; }
   display: none; flex-direction: column;
   overflow: hidden;
   max-height: calc(100vh - 80px);
-  animation: gloSlideIn .18s ease;
+  animation: none;   /* a slide-in from opacity:0 never starts on legacy WebKit that does not tick frames */
 }
 #global-live-overlay.open { display: flex; }
 @keyframes gloSlideIn {
