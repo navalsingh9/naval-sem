@@ -40,3 +40,25 @@ jobs:
           enable-cache: true
       - name: uv.lock is up to date
         run: uv lock --check
+
+  tests:
+    name: Regression tests
+    runs-on: ubuntu-latest
+    # Numerical regression tests (tests/test_*.py). Each runs the real engine on
+    # synthetic data with known answers, so a change that breaks a published
+    # definition (for example Q2_predict) fails the pull request instead of
+    # reaching a release and being found by a user.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Run regression tests
+        run: |
+          for t in tests/test_*.py; do
+            echo "== $t"
+            uv run python "$t"
+          done
