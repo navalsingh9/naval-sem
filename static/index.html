@@ -4,6 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NAVAL-SEM</title>
+<script>
+// Forward uncaught page errors (and clicks on Live log / PNG / PDF) to the desktop log file.
+(function(){
+  function send(kind, msg){
+    try{ if(window.pywebview && window.pywebview.api && window.pywebview.api.log_js){
+      window.pywebview.api.log_js(kind + ': ' + String(msg).slice(0, 800)); } }catch(_){}
+  }
+  window.addEventListener('error', function(e){
+    send('error', (e.message||'') + ' @ ' + String(e.filename||'').split('/').pop() + ':' + (e.lineno||''));
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    send('unhandled-rejection', (e.reason && (e.reason.stack || e.reason.message)) || e.reason);
+  });
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('button,[onclick]') : null;
+    var s = t ? ((t.id||'') + ' ' + (t.textContent||'')).trim() : '';
+    if(/live log|png|pdf/i.test(s)) send('click', s.slice(0, 60));
+  }, true);
+  window._dbg = function(m){ send('stage', m); };
+  window._raf = function(){ return new Promise(function(r){ var d = false;
+    function f(){ if(!d){ d = true; r(); } }
+    try{ requestAnimationFrame(f); }catch(_){}
+    setTimeout(f, 150); }); };
+  window._withTimeout = function(p, ms, label){ return new Promise(function(res, rej){
+    var t = setTimeout(function(){ rej(new Error(label + ' timed out after ' + (ms/1000) + 's')); }, ms);
+    p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); };
+})();
+</script>
 <style>
 /* ── Self-hosted fonts: DM Sans & DM Mono ───────────────────────────────────
    Files live at static/vendor/DM_Sans/ and static/vendor/DM_Mono/.
@@ -1174,7 +1202,7 @@ button { cursor: pointer; }
   display: none; flex-direction: column;
   overflow: hidden;
   max-height: calc(100vh - 80px);
-  animation: gloSlideIn .18s ease;
+  animation: none;   /* a slide-in from opacity:0 never starts on legacy WebKit that does not tick frames */
 }
 #global-live-overlay.open { display: flex; }
 @keyframes gloSlideIn {
@@ -5825,6 +5853,8 @@ function toggleGlobalLiveLog(){
   if(!overlay) return;
   const willOpen = !overlay.classList.contains('open');
   overlay.classList.toggle('open', willOpen);
+  _dbg('livelog toggled: ' + willOpen);
+  try{ const _p = overlay.parentNode; if(_p) _p.appendChild(overlay); }catch(_){}
   if(btn){
     btn.classList.toggle('glo-open', willOpen);
     // Keep running style dominant if a run is active
@@ -7887,13 +7917,17 @@ async function downloadReport(fmt){
 
     // Wait for the diagram image to finish loading
     if(msg) msg.textContent = 'Loading diagram…';
+    _dbg('export ' + fmt + ': start');
     await new Promise(r => {
       const rptImg = card.querySelector('.rpt-diagram-img');
       if(!rptImg || rptImg.complete){ r(); return; }
       rptImg.onload  = r;
       rptImg.onerror = r;
+      setTimeout(r, 5000);
     });
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    _dbg('export ' + fmt + ': diagram image ready');
+    await _raf(); await _raf();
+    _dbg('export ' + fmt + ': layout flushed');
 
     if(fmt === 'png'){
       // ── PNG ─────────────────────────────────────────────────────────────────
@@ -7915,11 +7949,11 @@ async function downloadReport(fmt){
       ].join(';');
       document.body.appendChild(clone);
       // One rAF so the browser lays out the clone before we measure it
-      await new Promise(r => requestAnimationFrame(r));
+      await _raf();
 
       let cvs;
       try {
-        cvs = await html2canvas(clone, {
+        cvs = await _withTimeout(html2canvas(clone, {
           backgroundColor: _exportBg,
           scale: 2,
           useCORS: true, allowTaint: true, logging: false, imageTimeout: 0,
@@ -7929,11 +7963,12 @@ async function downloadReport(fmt){
           width:  EXPORT_W,
           height: clone.scrollHeight,
           x: 0, y: 0,
-        });
+        }), 120000, 'PNG rendering');
       } finally {
         document.body.removeChild(clone);
       }
 
+      _dbg('png: rendered, saving');
       if(msg) msg.textContent = 'Saving PNG…';
       _dlDataUrl(cvs.toDataURL('image/png'), `naval_sem_report_${runId.slice(0,8)}_${ts}.png`);
 
@@ -7948,15 +7983,15 @@ async function downloadReport(fmt){
       try {
         const diagEl = document.getElementById('rpt-diagram-img');
         if(diagEl){
-          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await _raf(); await _raf();
           const _diagBg = (getComputedStyle(document.documentElement)
             .getPropertyValue('--bg').trim()) || '#13151a';
-          const diagCanvas = await html2canvas(diagEl, {
+          const diagCanvas = await _withTimeout(html2canvas(diagEl, {
             backgroundColor: _diagBg,
             scale: 2,
             useCORS: true, allowTaint: true, logging: false, imageTimeout: 0,
             scrollX: 0, scrollY: 0,
-          });
+          }), 30000, 'Diagram rendering');
           diagramPng = diagCanvas.toDataURL('image/png').split(',')[1];
         } else if(_reportSnapshot && _reportSnapshot.diagramDataUrl){
           // fall back to the canvas snapshot taken at analysis time
@@ -7964,8 +7999,10 @@ async function downloadReport(fmt){
         }
       } catch(diagErr){
         console.warn('Diagram rasterisation failed:', diagErr);
+        _dbg('pdf: diagram skipped: ' + diagErr);
       }
 
+      _dbg('pdf: requesting server PDF');
       if(msg) msg.textContent = 'Generating PDF…';
 
       // Collect analyst metadata from the hidden inputs populated by the
@@ -8478,7 +8515,7 @@ function _dlText(content, filename, mime){
   if(window.pywebview){
     // Running inside .exe — use native Save As dialog via Python
     const b64 = btoa(unescape(encodeURIComponent(content)));
-    window.pywebview.api.save_file(b64, filename);
+    _pySave(b64, filename);
     return;
   }
   const blob = new Blob([content], {type: mime});
@@ -8489,12 +8526,28 @@ function _dlText(content, filename, mime){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
 }
 
+async function _pySave(b64, filename){
+  const api = window.pywebview.api;
+  if(!api.begin_save){ return api.save_file(b64, filename); }
+  _dbg('save: begin ' + filename + ' (' + b64.length + ' chars)');
+  try{
+    if(!(await api.begin_save(filename))){ _dbg('save: cancelled or failed to open'); return false; }
+    const CH = 49152;   // multiple of 4, so each chunk decodes on its own
+    for(let i = 0; i < b64.length; i += CH){
+      if(!(await api.write_chunk(b64.slice(i, i + CH)))){ _dbg('save: chunk failed at ' + i); break; }
+    }
+    const ok = await api.end_save();
+    _dbg('save: done ' + ok);
+    return ok;
+  }catch(e){ _dbg('save: exception ' + e); return false; }
+}
+
 function _dlBlob(blob, filename){
   if(window.pywebview){
     const reader = new FileReader();
     reader.onload = () => {
       const b64 = reader.result.split(',')[1];
-      window.pywebview.api.save_file(b64, filename);
+      _pySave(b64, filename);
     };
     reader.readAsDataURL(blob);
     return;
@@ -8509,7 +8562,7 @@ function _dlBlob(blob, filename){
 function _dlDataUrl(dataUrl, filename){
   if(window.pywebview){
     const b64 = dataUrl.split(',')[1];
-    window.pywebview.api.save_file(b64, filename);
+    _pySave(b64, filename);
     return;
   }
   const a = document.createElement('a');
@@ -11266,7 +11319,7 @@ function toggleResultsPanel() {
    next paint, no stale frame is ever shown. Panels are small, so the cost per
    toggle is a single cheap subtree move. */
 (function(){
-  const HOST = '.model-sidebar, .canvas-bar, .ana-nav, .rep-nav, .rtab-bar, .sub-tabs, .main-nav';
+  const HOST = '.model-sidebar, .canvas-bar, .ana-nav, .rep-nav, .rtab-bar, .sub-tabs, .main-nav, #global-live-btn';
   const TRIG = ['tool','ctool','ani','stab','rtab','rni','mnav'];
   function reinsert(h){
     const p  = h.parentNode, n = h.nextSibling;
@@ -11281,7 +11334,7 @@ function toggleResultsPanel() {
     new MutationObserver(muts => {
       for (const m of muts) {
         const t = m.target;
-        if (t && t.classList && TRIG.some(c => t.classList.contains(c))) {
+        if (t && t.classList && (TRIG.some(c => t.classList.contains(c)) || t.id === 'global-live-btn' || t.id === 'glo-dot')) {
           window._flushPanelPaint();
           return;
         }
