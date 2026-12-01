@@ -3755,7 +3755,11 @@ def compute_plspredict(
             mae_m  = float(np.mean(np.sqrt(me)))
             mae_l  = float(np.mean(np.sqrt(le)))
             mae_n  = float(np.mean(np.sqrt(ne))) if len(ne) else None
-            q2p    = _safe_float(1.0 - (rmse_m ** 2 / rmse_l ** 2)) if rmse_l > 0 else None
+            # Q2_predict (Shmueli et al. 2016/2019) is the out-of-sample R2 against the NAIVE
+            # benchmark (training-fold mean): 1 - SSE_model / SSE_naive. The comparison with the
+            # linear-model benchmark is reported separately (rmse_lm, better_than_lm).
+            q2p    = (_safe_float(1.0 - (rmse_m ** 2 / rmse_n ** 2))
+                      if (rmse_n is not None and rmse_n > 0) else None)
 
             beats_lm    = (rmse_m < rmse_l)
             beats_naive = (rmse_n is not None and rmse_m < rmse_n)

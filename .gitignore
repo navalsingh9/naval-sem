@@ -34,4 +34,5 @@ installer/*.wixpdb
 # Test suite is deliberately not published. It is described in README.md
 # under "Validation"; researchers who want to run it can request a copy at
 # navalsem@hotmail.com from an institutional address.
-tests/
+tests/*
+!tests/test_*.py
