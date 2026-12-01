@@ -1078,6 +1078,26 @@ def _build_predictive(pred: dict, st: dict) -> list:
         tbl.setStyle(_apply_ts(_BASE_TS, [("ALIGN", (0,0),(0,-1),"LEFT")]))
         flowables += [tbl, Spacer(1, 4)]
 
+    blocks = pred.get("overall_verdict") or []
+    if blocks and isinstance(blocks, list):
+        flowables.append(Paragraph("PLSpredict: construct-level verdict", st["ColHeader"]))
+        header = [_p(h, st["TH"]) for h in
+                  ["Construct", "Indicators", "PLS < LM", "PLS < naive", "Verdict"]]
+        rows = [header]
+        for b in blocks:
+            n = b.get("n_indicators")
+            rows.append([_p(str(b.get("lv", "?")), st["TCL"]), _p(str(n), st["TC"]),
+                         _p(f'{b.get("n_beats_lm")}/{n}', st["TC"]),
+                         _p(f'{b.get("n_beats_naive")}/{n}', st["TC"]),
+                         _p(str(b.get("overall_verdict") or "\u2014"), st["TC"])])
+        tbl = Table(rows, colWidths=[_CW*0.20, _CW*0.14, _CW*0.16, _CW*0.18, _CW*0.32], repeatRows=1)
+        tbl.setStyle(_apply_ts(_BASE_TS, [("ALIGN", (0, 0), (0, -1), "LEFT")]))
+        flowables += [tbl, Spacer(1, 3), Paragraph(
+            "Decision rule (Shmueli et al., 2019): a construct is high when PLS has lower RMSE than the "
+            "linear-model benchmark for all of its indicators, medium for the majority, low for a minority, "
+            "and lacks predictive relevance for none, or when PLS does not beat the naive mean benchmark "
+            "(Q2_predict above 0) for at least half of the indicators.", st["Small"]), Spacer(1, 4)]
+
     if plsp and isinstance(plsp, list):
         flowables.append(Paragraph("PLSpredict", st["ColHeader"]))
         header = [_p(h, st["TH"]) for h in
