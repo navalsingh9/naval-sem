@@ -618,7 +618,8 @@ def _build_discriminant_validity(doc: Document, result: Any, table_n: int,
 #  Table 3 — Structural Model
 # ═════════════════════════════════════════════════════════════════════════════
 
-def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
+def _build_structural_model(doc: Document, result: Any, table_n: int,
+                            bootstrap_n: Any = None) -> None:
     """
     Table 3: Path | β | t-stat | p-value | 95% CI | f² | R²
 
@@ -633,6 +634,7 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     # Real bootstrap size (never a hardcoded figure) and per-construct R-squared from the fit.
     _b = _get(result, "bootstrap")
     _bn = _get(_b, "n_samples") if _b is not None else None
+    _bn = _bn or bootstrap_n
     _bn_txt = f"{int(_bn):,} bootstrap samples" if _bn else "bootstrap resampling"
     _fit = _get(result, "fit")
     _r2_map = (_get(_fit, "r_squared") if _fit is not None else None) or {}
@@ -899,6 +901,7 @@ def generate_docx(
     indirect_result: Optional[Any] = None,
     ipma_result: Optional[Any] = None,
     htmt_result: Optional[Any] = None,
+    bootstrap_n: Optional[int] = None,
 ) -> io.BytesIO:
     """
     Build an APA 7th-edition Word report and return it as a seeked BytesIO.
@@ -940,7 +943,7 @@ def generate_docx(
 
     _build_measurement_model(doc, result, tbl_n);   tbl_n += 1
     _build_discriminant_validity(doc, result, tbl_n, htmt_result); tbl_n += 1
-    _build_structural_model(doc, result, tbl_n);    tbl_n += 1
+    _build_structural_model(doc, result, tbl_n, bootstrap_n);    tbl_n += 1
 
     if indirect_result is not None:
         _build_indirect_effects(doc, indirect_result, tbl_n); tbl_n += 1

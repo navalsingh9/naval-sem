@@ -1836,7 +1836,7 @@ async def export_docx_route(
 
         try:
             buf = await asyncio.get_running_loop().run_in_executor(
-                None, lambda: generate_docx(result, htmt_result=htmt_res)
+                None, lambda: generate_docx(result, htmt_result=htmt_res, bootstrap_n=bootstrap_n)
             )
         except Exception as exc:
             try:
