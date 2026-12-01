@@ -537,7 +537,8 @@ def _coerce_htmt_matrix(htmt: Any) -> dict[str, dict[str, float]]:
     return mat
 
 
-def _build_discriminant_validity(doc: Document, result: Any, table_n: int) -> None:
+def _build_discriminant_validity(doc: Document, result: Any, table_n: int,
+                                 htmt_result: Any = None) -> None:
     """
     Table 2: HTMT ratios (upper triangle) + √AVE (diagonal).
     HTMT cells > 0.90 are **bold**.
@@ -546,7 +547,7 @@ def _build_discriminant_validity(doc: Document, result: Any, table_n: int) -> No
     """
     fit     = _get(result, "fit") or {}
     ave_map = _get(fit, "ave")  or {}
-    htmt    = _get(fit, "htmt")
+    htmt    = _get(fit, "htmt") or htmt_result
 
     if not isinstance(ave_map, dict):
         ave_map = {}
@@ -617,7 +618,8 @@ def _build_discriminant_validity(doc: Document, result: Any, table_n: int) -> No
 #  Table 3 — Structural Model
 # ═════════════════════════════════════════════════════════════════════════════
 
-def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
+def _build_structural_model(doc: Document, result: Any, table_n: int,
+                            bootstrap_n: Any = None) -> None:
     """
     Table 3: Path | β | t-stat | p-value | 95% CI | f² | R²
 
@@ -628,6 +630,23 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     struct  = [p for p in params if _get(p, "op") == "~"]
     if not struct:
         return
+
+    # Real bootstrap size (never a hardcoded figure) and per-construct R-squared from the fit.
+    _b = _get(result, "bootstrap")
+    _bn = _get(_b, "n_samples") if _b is not None else None
+    _bn = _bn or bootstrap_n
+    _bn_txt = f"{int(_bn):,} bootstrap samples" if _bn else "bootstrap resampling"
+    _fit = _get(result, "fit")
+    _r2_map = (_get(_fit, "r_squared") if _fit is not None else None) or {}
+    _f2_map = {}
+    for _e in (_get(result, "f2") or []):
+        _f2_map[(_get(_e, "lhs"), _get(_e, "rhs"))] = _get(_e, "f2")
+    _has_p = any(
+        _first(_get(_p, "pvalue"), _get(_p, "p_value"), _get(_p, "p.value"), _get(_p, "p")) is not None
+        for _p in struct)
+    _sig_note = ("* p < .05. ** p < .01. *** p < .001." if _has_p else
+                 "PLS-SEM does not yield p-values; a path is significant when its "
+                 "bootstrap 95% CI excludes zero.")
 
     headers = ["Path", "\u03b2", "t-stat", "p-value", "95% CI", "f\u00b2", "R\u00b2"]
     n_rows  = 1 + len(struct)
@@ -666,11 +685,13 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
         ci = f"[{_fmt(lo, 3)}, {_fmt(hi, 3)}]" if (lo is not None and hi is not None) else "—"
 
         f2 = _fmt(
-            _first(_get(p, "f2"), _get(p, "f_squared"), _get(p, "f2_effect")),
+            _first(_get(p, "f2"), _get(p, "f_squared"), _get(p, "f2_effect"),
+                   _f2_map.get((lhs, rhs))),
             3,
         )
         r2 = _fmt(
-            _first(_get(p, "r_squared"), _get(p, "r2")),
+            _first(_get(p, "r_squared"), _get(p, "r2"),
+                   _r2_map.get(lhs) if hasattr(_r2_map, "get") else None),
             3,
         )
 
@@ -686,10 +707,10 @@ def _build_structural_model(doc: Document, result: Any, table_n: int) -> None:
     _add_apa_note(
         doc,
         "Note. \u03b2 = standardised path coefficient. "
-        "CI = confidence interval based on 5,000 bootstrap samples. "
+        f"CI = confidence interval based on {_bn_txt}. "
         "f\u00b2 = Cohen\u2019s effect size (small: .02; medium: .15; large: .35). "
         "R\u00b2 = coefficient of determination for the endogenous construct. "
-        "* p < .05. ** p < .01. *** p < .001.",
+        f"{_sig_note}",
     )
 
 
@@ -879,6 +900,8 @@ def generate_docx(
     result: Any,
     indirect_result: Optional[Any] = None,
     ipma_result: Optional[Any] = None,
+    htmt_result: Optional[Any] = None,
+    bootstrap_n: Optional[int] = None,
 ) -> io.BytesIO:
     """
     Build an APA 7th-edition Word report and return it as a seeked BytesIO.
@@ -919,8 +942,8 @@ def generate_docx(
     fig_n = 1
 
     _build_measurement_model(doc, result, tbl_n);   tbl_n += 1
-    _build_discriminant_validity(doc, result, tbl_n); tbl_n += 1
-    _build_structural_model(doc, result, tbl_n);    tbl_n += 1
+    _build_discriminant_validity(doc, result, tbl_n, htmt_result); tbl_n += 1
+    _build_structural_model(doc, result, tbl_n, bootstrap_n);    tbl_n += 1
 
     if indirect_result is not None:
         _build_indirect_effects(doc, indirect_result, tbl_n); tbl_n += 1

@@ -664,6 +664,20 @@ def _build_kpi_row(results: dict, st: dict) -> list:
     avg_cr  = (sum(cr_vals)  / len(cr_vals))  if cr_vals  else None
     avg_al  = (sum(al_vals)  / len(al_vals))  if al_vals  else None
 
+    # FitIndices carries these as {construct: value} dicts, not scalar keys.
+    def _dict_mean(d):
+        vals = ([float(v) for v in d.values() if isinstance(v, (int, float))]
+                if isinstance(d, dict) else [])
+        return (sum(vals) / len(vals)) if vals else None
+    if avg_r2 is None:
+        avg_r2 = _dict_mean(fit.get("r_squared"))
+    if avg_ave is None:
+        avg_ave = _dict_mean(fit.get("ave"))
+    if avg_cr is None:
+        avg_cr = _dict_mean(fit.get("composite_reliability"))
+    if avg_al is None:
+        avg_al = _dict_mean(fit.get("cronbach_alpha"))
+
     tiles = [
         ("Avg R²",        _fmt(avg_r2, 3), "Endogenous constructs", _ACCENT),
         ("Avg AVE",       _fmt(avg_ave, 3), "Convergent validity",   _GREEN),
@@ -1057,7 +1071,7 @@ def _build_predictive(pred: dict, st: dict) -> list:
         for item in plsp:
             ind  = item.get("indicator") or item.get("name", "?")
             q2p  = _fmt(item.get("q2_predict"), 3)
-            rmse = _fmt(item.get("rmse_pls") or item.get("rmse"), 3)
+            rmse = _fmt(item.get("rmse_pls") or item.get("rmse_model") or item.get("rmse"), 3)
             lm   = _fmt(item.get("rmse_lm"), 3)
             v_str= item.get("verdict") or ""
             rows.append([_p(ind, st["TCL"]),_p(q2p,st["TCMono"]),

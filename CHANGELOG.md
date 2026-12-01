@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.0.15] - 2026-12-01
+
+### Fixed
+
+- **PDF report: the KEY METRICS tiles (average R², AVE, composite reliability, Cronbach's alpha) were always empty.** The engine stores these per construct; the export looked for single numbers. They now show the averages.
+- **PDF report: the RMSE_PLS column in the PLSpredict table was blank** because of a field-name mismatch. It is now filled.
+- **Word report used a fixed 1,000 bootstrap samples regardless of the selected setting,** so its t-statistics and confidence intervals differed slightly from the on-screen results and the PDF. It now uses the selected setting, and its table note states the number actually used (it previously claimed a fixed 5,000).
+- **Word report, Table 2:** the HTMT ratios were blank; they are now computed and shown.
+- **Word report, Table 3:** the f² and R² columns were blank; they are now filled from the fit results. The p-value significance legend is shown only when p-values exist; for PLS-SEM the note explains that significance is judged by whether the bootstrap interval excludes zero.
+
+### Added
+
+- **Release builds are now smoke-tested.** Before any release is published, the packaged app on Windows, macOS and Linux loads python-docx (with its template), the PDF builder with fonts, the certificate bundle and the plotting backend, and the build fails if any is missing.
+
 ## [v2.0.14] - 2026-12-01
 
 ### Fixed
