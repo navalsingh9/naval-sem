@@ -274,7 +274,67 @@ def _keep_alive():
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
+def _selftest() -> int:
+    # Packaged-app smoke test: run the built binary with --selftest. It loads the libraries and
+    # data files that PyInstaller can miss (lazy imports) without opening a window or a port.
+    results = []
+    failed = 0
+
+    def check(name, fn):
+        nonlocal failed
+        try:
+            fn()
+            results.append(f"ok    {name}")
+        except Exception as e:
+            failed += 1
+            results.append(f"FAIL  {name}: {type(e).__name__}: {e}")
+
+    def _docx():
+        import docx
+        docx.Document()  # loads the bundled default template
+
+    def _export_docx_module():
+        import importlib
+        importlib.import_module("app.export_docx")
+
+    def _pdf():
+        from app.export_pdf import generate_pdf
+        data = generate_pdf({"snap": {"runId": "selftest", "ts": "selftest"}})
+        assert data[:5] == b"%PDF-", "output is not a PDF"
+
+    def _certifi():
+        import certifi
+        assert Path(certifi.where()).is_file(), "cacert.pem missing"
+
+    def _matplotlib():
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        plt.figure()
+        plt.close("all")
+
+    def _misc():
+        import openpyxl, xlrd, pyreadstat, opentimestamps  # noqa: F401
+
+    check("python-docx + template", _docx)
+    check("app.export_docx module", _export_docx_module)
+    check("PDF export (reportlab + fonts)", _pdf)
+    check("certifi CA bundle", _certifi)
+    check("matplotlib Agg backend", _matplotlib)
+    check("openpyxl / xlrd / pyreadstat / opentimestamps", _misc)
+
+    out = "\n".join(results)
+    print(out)
+    try:
+        Path("selftest.txt").write_text(out + "\n", encoding="utf-8")
+    except Exception:
+        pass
+    return 1 if failed else 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        sys.exit(_selftest())
     log_file = setup_logging()
 
     try:
