@@ -57,6 +57,13 @@ jobs:
       - name: Build EXE
         run: uv run pyinstaller naval_sem.spec --clean --noconfirm
 
+      - name: Smoke test packaged EXE
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\NAVAL-SEM.exe" -ArgumentList "--selftest" -Wait -PassThru
+          if (Test-Path selftest.txt) { Get-Content selftest.txt }
+          exit $p.ExitCode
+
       - name: Add WiX 3 to PATH
         run: |
           $wixPath = Get-ChildItem "C:\Program Files (x86)" -Directory | Where-Object { $_.Name -like "WiX*" } | Select-Object -First 1 -ExpandProperty FullName
@@ -138,6 +145,13 @@ jobs:
           bash build_macos.sh
           mv dist/NAVAL-SEM.dmg "dist/NAVAL-SEM-${{ matrix.arch }}.dmg"
 
+      - name: Smoke test packaged app
+        run: |
+          rc=0
+          dist/NAVAL-SEM.app/Contents/MacOS/NAVAL-SEM --selftest || rc=$?
+          cat selftest.txt || true
+          exit $rc
+
       - name: Upload DMG artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -194,6 +208,13 @@ jobs:
 
       - name: Build binary
         run: uv run pyinstaller naval_sem.spec --clean --noconfirm
+
+      - name: Smoke test packaged binary
+        run: |
+          rc=0
+          timeout 300 ./dist/NAVAL-SEM --selftest || rc=$?
+          cat selftest.txt || true
+          exit $rc
 
       - name: Build .deb
         run: |

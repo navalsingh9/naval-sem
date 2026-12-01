@@ -274,7 +274,83 @@ def _keep_alive():
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
+def _selftest() -> int:
+    # Packaged-app smoke test: run the built binary with --selftest. It opens no window and no port.
+    # Module names are looked up from this table instead of being written as import statements, on
+    # purpose: PyInstaller bundles only what it can see statically, and this test must report what is
+    # really in the shipped build, not pull extra modules into it.
+    import importlib
+
+    mods = {
+        "docx": "docx",
+        "export_docx": "app.export_docx",
+        "export_pdf": "app.export_pdf",
+        "certifi": "certifi",
+        "mpl": "matplotlib",
+        "plt": "matplotlib.pyplot",
+        "openpyxl": "openpyxl",
+        "xlrd": "xlrd",
+        "pyreadstat": "pyreadstat",
+        "ots": "opentimestamps",
+    }
+
+    def load(key):
+        return importlib.import_module(mods[key])
+
+    results = []
+    failed = 0
+
+    def check(name, fn):
+        nonlocal failed
+        try:
+            fn()
+            results.append(f"ok    {name}")
+        except Exception as e:
+            failed += 1
+            results.append(f"FAIL  {name}: {type(e).__name__}: {e}")
+
+    def _docx():
+        load("docx").Document()  # loads the bundled default template
+
+    def _export_docx_module():
+        load("export_docx")
+
+    def _pdf():
+        data = load("export_pdf").generate_pdf({"snap": {"runId": "selftest", "ts": "selftest"}})
+        assert data[:5] == b"%PDF-", "output is not a PDF"
+
+    def _certifi():
+        assert Path(load("certifi").where()).is_file(), "cacert.pem missing"
+
+    def _matplotlib():
+        load("mpl").use("Agg")
+        plt = load("plt")
+        plt.figure()
+        plt.close("all")
+
+    def _misc():
+        for k in ("openpyxl", "xlrd", "pyreadstat", "ots"):
+            load(k)
+
+    check("python-docx + template", _docx)
+    check("app.export_docx module", _export_docx_module)
+    check("PDF export (reportlab + fonts)", _pdf)
+    check("certifi CA bundle", _certifi)
+    check("matplotlib Agg backend", _matplotlib)
+    check("openpyxl / xlrd / pyreadstat / opentimestamps", _misc)
+
+    out = "\n".join(results)
+    print(out)
+    try:
+        Path("selftest.txt").write_text(out + "\n", encoding="utf-8")
+    except Exception:
+        pass
+    return 1 if failed else 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        sys.exit(_selftest())
     log_file = setup_logging()
 
     try:
