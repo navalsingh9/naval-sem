@@ -400,6 +400,9 @@ def _section_header(title: str, st: dict) -> list:
     ]
 
 
+_ALGO_LABELS = {"pls": "PLS-SEM", "cb": "CB-SEM (ML)", "wls": "WLS"}
+
+
 def _build_header_block(snap: dict, analyst: dict, note: str, st: dict) -> list:
     """Title block + run metadata."""
     run_id   = str(snap.get("runId") or "—")
@@ -459,7 +462,7 @@ def _build_header_block(snap: dict, analyst: dict, note: str, st: dict) -> list:
     else:
         meta_pairs = [
             ("Analysis type", a_type),
-            ("Algorithm",     algo),
+            ("Algorithm",     _ALGO_LABELS.get(str(algo).lower(), str(algo))),
             ("Bootstrap",     str(bs_n)),
             ("Missing",       miss),
             ("Dataset",       fname),
@@ -700,7 +703,7 @@ def _build_kpi_row(results: dict, st: dict) -> list:
     return [*_section_header("Key Metrics", st), tbl, Spacer(1, 6)]
 
 
-def _build_fit_indices(results: dict, st: dict) -> list:
+def _build_fit_indices(results: dict, st: dict, algo: str | None = None) -> list:
     fit = (results or {}).get("fit") or {}
     if not fit:
         return []
@@ -724,6 +727,7 @@ def _build_fit_indices(results: dict, st: dict) -> list:
              _p("Threshold", st["TH"]), _p("Verdict", st["TH"])]]
     extra_cmds = []
 
+    _approx = False
     for key, (label, thresh, check_fn) in INDEX_META.items():
         val = fit.get(key)
         if val is None:
@@ -736,6 +740,9 @@ def _build_fit_indices(results: dict, st: dict) -> list:
         if val is None:
             continue
 
+        if str(algo or "").lower() == "pls" and key != "srmr":
+            # Only SRMR is a recognised PLS-SEM fit measure; the rest are approximations.
+            label, thresh, check_fn, _approx = f"{label} (approx.)", "\u2014", None, True
         is_p = "p" in key.lower() or key.lower() in ("chi2_p",)
         val_str = _fmt_p(val) if is_p else _fmt(val, 3)
         if check_fn:
@@ -767,7 +774,15 @@ def _build_fit_indices(results: dict, st: dict) -> list:
     tbl = Table(rows, colWidths=cw, repeatRows=1)
     tbl.setStyle(_apply_ts(_BASE_TS, extra_cmds))
 
-    return [*_section_header("Model Fit Indices", st), tbl, Spacer(1, 6)]
+    flow = [*_section_header("Model Fit Indices", st), tbl]
+    if _approx:
+        flow.append(Spacer(1, 3))
+        flow.append(Paragraph(
+            "PLS-SEM: SRMR is the recognised model-fit measure (threshold \u2264 .08). Indices marked "
+            "(approx.) are approximations from the PLS composite model, shown for reference only "
+            "and without a pass/fail verdict.", st["Small"]))
+    flow.append(Spacer(1, 6))
+    return flow
 
 
 def _build_parameters(results: dict, st: dict) -> list:
@@ -1859,7 +1874,7 @@ def generate_pdf(payload: dict) -> bytes:
     else:
         story += _build_syntax_block(snap, st)
         story += _build_kpi_row(results, st)
-        story += _build_fit_indices(results, st)
+        story += _build_fit_indices(results, st, snap.get("algo"))
         story += _build_parameters(results, st)
         story += _build_loadings(results, st)
         story += _build_fornell_larcker(results, st)
