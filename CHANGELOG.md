@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.0.14] - 2026-12-01
+
+### Fixed
+
+- **PNG and PDF exports did nothing in the desktop app on some older Macs** (a 2011 iMac running a newer macOS through OCLP). Two latent causes, both present since the exports were added: the export waited on browser animation frames that never fire in that window, and the finished file was handed to the app in one very large call through the webview bridge. Frame waits now fall back after 150 ms, the image-drawing steps have time limits and report failure instead of hanging, and the Save As dialog now opens first, with the file written in small pieces.
+- **The Word export now uses the same chunked save**, so every export behaves the same way in the desktop app.
+- **The Live log panel and its button were invisible or stuck in the same environment.** The panel's slide-in animation starts fully transparent and never advanced; it is now shown immediately. The button's state change now triggers a repaint like the tab buttons do.
+
+### Added
+
+- **Script errors in the desktop window are now written to `naval_sem.log`**, along with the stages of the report exports, so window-only problems can be diagnosed from the log file.
+
 ## [v2.0.13] - 2026-11-25
 
 ### Fixed
