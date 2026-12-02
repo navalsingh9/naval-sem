@@ -28,3 +28,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # sympy==1.14.0 requires mpmath<1.4. Remove once sympy is upgraded.
+      - dependency-name: "mpmath"
