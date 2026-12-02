@@ -1881,7 +1881,7 @@ def _run_diagnostics(
                     if key in bs_stat_map:
                         sig, ci_lo, ci_hi, bs_se, bs_est = bs_stat_map[key]
                         param.significant = sig
-                        param.p_value     = None   # bootstrap provides CIs, not analytic p-values
+                        param.p_value     = None   # set below from the bootstrap t-statistic
                         if param.ci_lower is None:
                             param.ci_lower = round(ci_lo, 6)
                         if param.ci_upper is None:
@@ -1891,6 +1891,9 @@ def _run_diagnostics(
                         if bs_se > 0:
                             param.std_error = round(bs_se, 6)
                             param.z_value   = round(bs_est / bs_se, 4)
+                            # PLS-SEM p-value: two-sided, from the bootstrap t-statistic
+                            # (estimate / bootstrap SE), normal approximation.
+                            param.p_value   = round(two_sided_p_from_z(param.z_value), 6)
                     elif param.op in ("~", "=~"):
                         unmatched.append(f"{param.lhs} {param.op} {param.rhs}")
                 if unmatched:
@@ -1906,6 +1909,12 @@ def _run_diagnostics(
 
 
 # ── Main fit function ─────────────────────────────────────────────────────────
+
+def two_sided_p_from_z(z: float) -> float:
+    # Two-sided p-value for a t/z statistic, normal approximation (erfc form, no scipy needed).
+    import math
+    return float(math.erfc(abs(float(z)) / math.sqrt(2.0)))
+
 
 def fit_model(
     df: pd.DataFrame,

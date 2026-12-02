@@ -807,7 +807,7 @@ def _build_parameters(results: dict, st: dict) -> list:
         pv    = _first_present(p, "pvalue", "p.value", "p", "p_value")
         p_str = _fmt_p(pv)
         _sg   = _first_present(p, "significant", "sig")
-        stars = (_sig_stars(pv) if pv is not None
+        stars = ((_sig_stars(pv) or "ns") if pv is not None
                  else (_check(bool(_sg)) if _sg is not None else "\u2014"))
         lo    = _first_present(p, "ci_lower", "ci.lower")
         hi    = _first_present(p, "ci_upper", "ci.upper")
