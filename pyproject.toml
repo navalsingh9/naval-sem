@@ -113,3 +113,6 @@ build = [
 # pyproject.toml style choice — uv.lock pins the exact resolved version
 # either way, so this doesn't change what actually gets installed.
 add-bounds = "exact"
+# Floor, not an exact pin: uv < 0.13 rewrote the lockfile's `revision` line
+# (5 -> 3) on a version-only change. setup-uv reads this value in CI too.
+required-version = ">=0.13"
