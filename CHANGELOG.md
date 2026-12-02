@@ -7,6 +7,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.0.16] - 2026-12-02
+
+### Changed (affects previously reported numbers)
+- Q²_predict values change: now measured against the naive benchmark.
+- PLSpredict verdicts change when PLS only ties the linear model.
+- CFI and RMSEA carry no pass/fail verdict for PLS runs.
+
+### Added
+- p-values for PLS-SEM paths and loadings (bootstrap t, two-sided normal approximation).
+
 ## [v2.0.15] - 2026-12-01
 
 ### Fixed
