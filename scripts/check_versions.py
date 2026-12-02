@@ -41,4 +41,13 @@ if len(set(found.values())) != 1:
     print("\nVersions disagree. Bump them together in the PR that precedes the tag.")
     sys.exit(1)
 
-print("\nAll four agree.")
+expected = None
+if len(sys.argv) > 1:
+    # Same normalisation release.yml uses: drop the leading "v" and any "-rc1" suffix.
+    expected = re.sub(r"-.*$", "", sys.argv[1].removeprefix("v"))
+    if next(iter(found.values())) != expected:
+        print(f"\nTag expects {expected}, but the files say {next(iter(found.values()))}.")
+        print("Bump all four files to the tag's version before tagging.")
+        sys.exit(1)
+
+print("\nAll four agree" + (f" and match the tag ({expected})." if expected else "."))
