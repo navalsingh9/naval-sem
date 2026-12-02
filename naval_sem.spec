@@ -140,12 +140,18 @@ exe = EXE(
 # carried none of the hiddenimports/datas above (notably the app/ and static/
 # folders), silently shipping a build whose backend could never start.
 if sys.platform == "darwin":
+    import re as _re
+    _m = _re.search(r'^_DEFAULT_APP_VERSION = "([^"]+)"',
+                    Path("app/version.py").read_text(), _re.M)
+    _APP_VERSION = _m.group(1) if _m else "0.0.0"
     app = BUNDLE(
         exe,
         name="NAVAL-SEM.app",
         icon="naval_sem.icns" if Path("naval_sem.icns").exists() else None,
         bundle_identifier="io.naval-sem.app",
         info_plist={
+            "CFBundleShortVersionString": _APP_VERSION,
+            "CFBundleVersion": _APP_VERSION,
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.education",
         },
