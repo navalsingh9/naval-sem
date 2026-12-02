@@ -11,7 +11,7 @@ against the new version. It does not commit, push or tag.
 """
 import datetime
 import re
-import subprocess
+import subprocess  # nosec B404 - runs fixed git/uv commands only
 import sys
 import tomllib
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def run(*cmd, capture=False):
-    return subprocess.run(cmd, cwd=ROOT, check=True, text=True, capture_output=capture)
+    return subprocess.run(cmd, cwd=ROOT, check=True, text=True, capture_output=capture)  # nosec B603
 
 
 def sub_once(text, pattern, new, label):

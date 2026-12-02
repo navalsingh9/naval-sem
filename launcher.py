@@ -317,10 +317,12 @@ def _selftest() -> int:
 
     def _pdf():
         data = load("export_pdf").generate_pdf({"snap": {"runId": "selftest", "ts": "selftest"}})
-        assert data[:5] == b"%PDF-", "output is not a PDF"
+        if data[:5] != b"%PDF-":
+            raise RuntimeError("output is not a PDF")
 
     def _certifi():
-        assert Path(load("certifi").where()).is_file(), "cacert.pem missing"
+        if not Path(load("certifi").where()).is_file():
+            raise RuntimeError("cacert.pem missing")
 
     def _matplotlib():
         load("mpl").use("Agg")
@@ -343,7 +345,7 @@ def _selftest() -> int:
     print(out)
     try:
         Path("selftest.txt").write_text(out + "\n", encoding="utf-8")
-    except Exception:
+    except Exception:  # nosec B110 - best-effort diagnostic file; output was already printed
         pass
     return 1 if failed else 0
 
