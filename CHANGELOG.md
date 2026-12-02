@@ -7,6 +7,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.0.18] - 2026-12-02
+
+### Fixed
+- macOS app bundle now reports the real release version in Finder and `Info.plist` (it showed 0.0.0 in v2.0.17 and earlier).
+
+### Changed
+- Dependency updates: fastapi, pydantic, reportlab, uvicorn and others. `mpmath` stays capped below 1.4 to match sympy 1.14.0.
+- CI action updates (harden-runner, setup-uv, CodeQL, scorecard).
+
 ## [v2.0.17] - 2026-12-02
 
 ### Fixed

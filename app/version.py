@@ -12,7 +12,7 @@ the compiled default (useful for dev/staging deployments).
 
 import os
 
-_DEFAULT_APP_VERSION = "2.0.17"
+_DEFAULT_APP_VERSION = "2.0.18"
 
 
 def _resolve() -> str:
