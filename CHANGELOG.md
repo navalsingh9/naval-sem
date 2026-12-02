@@ -7,6 +7,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.0.17] - 2026-12-02
+
+### Fixed
+- Release hygiene: `uv.lock` and `CITATION.cff` were still at 2.0.15 in v2.0.16, which broke locked installs and the version-agreement check. No functional changes; v2.0.16 content is otherwise identical.
+
 ## [v2.0.16] - 2026-12-02
 
 ### Changed (affects previously reported numbers)
