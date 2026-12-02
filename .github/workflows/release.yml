@@ -15,9 +15,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ── Version gate ───────────────────────────────────────────────────────────
+  # On a tag, fail in seconds if the version files don't match it. On a manual
+  # dispatch there is no version tag, so it only checks that the files agree.
+  verify-version:
+    name: Version matches tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check version declarations
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 scripts/check_versions.py "$GITHUB_REF_NAME"
+          else
+            python3 scripts/check_versions.py
+          fi
   # ── Windows ────────────────────────────────────────────────────────────────
   build-windows:
     name: Windows EXE + MSI
+    needs: verify-version
     runs-on: windows-latest
 
     steps:
@@ -94,6 +118,7 @@ jobs:
   # ── macOS ──────────────────────────────────────────────────────────────────
   build-macos:
     name: macOS .app + DMG (${{ matrix.arch }})
+    needs: verify-version
     runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
@@ -161,6 +186,7 @@ jobs:
   # ── Linux ──────────────────────────────────────────────────────────────────
   build-linux:
     name: Linux Binary + .deb
+    needs: verify-version
     runs-on: ubuntu-22.04
 
     steps:
