@@ -170,6 +170,18 @@ jobs:
           bash build_macos.sh
           mv dist/NAVAL-SEM.dmg "dist/NAVAL-SEM-${{ matrix.arch }}.dmg"
 
+      - name: Verify bundle version matches release version
+        run: |
+          plist=dist/NAVAL-SEM.app/Contents/Info.plist
+          for key in CFBundleShortVersionString CFBundleVersion; do
+            got=$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")
+            echo "$key = $got (expected $APP_VERSION)"
+            if [ "$got" != "$APP_VERSION" ]; then
+              echo "::error::$key is '$got' but the release version is '$APP_VERSION'"
+              exit 1
+            fi
+          done
+
       - name: Smoke test packaged app
         run: |
           rc=0
